@@ -704,7 +704,7 @@ if('serviceWorker' in navigator){
           <input type="file" id="file-ctrl" accept=".xlsx">
           <div class="small" id="ctrl-status" style="margin-top:6px">尚未上傳（品質指標改由明細自動估算）</div>
         </div>
-        <div class="filebox" id="box-transfer-in">
+        <div class="filebox" id="box-transfer-in" style="display:none"><!-- 他院轉入 2026-12-07 主任說不用了：上傳格先藏起來，解析程式與資料保留 -->
           <label>他院轉入報表（選填）— 年度檔「X年轉入報表.xlsx」（工作表 1~12 月、含「來源醫院」欄）或院方月檔（含「轉入明細」工作表、有「轉入院所」欄）都可以</label>
           <input type="file" id="file-transfer-in" accept=".xlsx">
           <div class="small" id="transfer-in-status" style="margin-top:6px">尚未上傳（已內建 113–115 年歷史轉入資料；上傳新月份即自動累積）</div>
@@ -4637,18 +4637,7 @@ function renderDashboard(view){
 
   // 收治動向＝體系三院的收治結果＋真正外流：體系內合計／中天／天祥／ICU／體系外轉出
   // （體系內＝中天(本院一般病房+ICU)＋天祥＋天成；天成量極小故不單獨立磚，數字併入合計並於下方說明列標示）
-  // 他院轉入：期間彙總（磚上的數字）與逐月資料源（點磚後的折線）
-  const tiKeys=(view.isQuarter?(view.quarterMonths||[]):[view.monthKey]).filter(Boolean);
-  const ti=transferInSum(tiKeys);
-  const tiVisits=tiKeys.reduce((t,k)=>{const m=getMergedMonthly()[k];return t+((m&&m.totalVisits)||0);},0);
-  const tiPct=n=>tiVisits?(n/tiVisits*100).toFixed(1)+'%':'—';
-  const tiSource=()=>{ const TI=getMergedTransferIn(), M=getMergedMonthly(), out={};
-    Object.keys(TI).forEach(k=>{ const r=TI[k], v=M[k]&&M[k].totalVisits;
-      out[k]={total:r.total,clinic:r.clinic,hosp:r.hosp,other:r.other,
-              rate:v?Math.round(r.total/v*1000)/10:null}; });
-    return out; };
-  const spTI=(getV,topKind)=>{ const mk=registerTileMetric(getV,null,tiSource,topKind);
-    return `<span data-mk="${mk}"></span>`+compareChips(view,getV,false,tiSource); };
+  // 他院轉入（院方轉入報表）2026-12-07 主任說不用了：儀表板與投影片都不再顯示（資料與上傳解析保留；要恢復可參考 commit 9457db5 的寫法）
   const as=admitSystemOf(view);
   const asOf=zone=>r=>r.admitSystem&&r.admitSystem[zone]!=null?r.admitSystem[zone]:null;
   const asTotal=r=>{ const a=r.admitSystem; if(!a)return null;
@@ -4667,13 +4656,6 @@ function renderDashboard(view){
       '轉往天祥／天成以外院所之人次，即真正外流的轉出；體系內轉診不計入。')+
     statCard(view.ambulanceCnt!=null?view.ambulanceCnt:'—','救護車送達人次',sp(r=>r.ambulance),
       '由救護車送達之就診人次。')+
-    // 他院轉入：資料在轉入報表（不在月明細），用自訂資料源掛磚，點磚一樣跳出近三年折線
-    statCard(ti.total!=null?ti.total:'—','他院轉入人次',spTI(r=>r.total,'all'),
-      '院方「轉入報表」逐案登錄之他院轉入本院急診人次。點磚可看前5名來源院所。')+
-    statCard(ti.clinic!=null?ti.clinic:'—','診所轉入人次',spTI(r=>r.clinic,'clinic'),
-      '來源院所名稱含「診所／醫務室」或以「科」結尾者。點磚可看前5名來源診所。')+
-    statCard(ti.hosp!=null?ti.hosp:'—','醫院轉入人次',spTI(r=>r.hosp,'hosp'),
-      '來源院所名稱含「醫院／長庚／榮總／療養院」等者。點磚可看前5名來源醫院。')+
     statCard(view.ward!=null?view.ward:'—','入住一般病房人次',sp(r=>r.ward),
       '動向為「住院－一般病房」之人次（不含 ICU）。')+
     statCard(view.transferTotal!=null?view.transferTotal:'—','轉出總人次（含體系內）',sp(r=>r.transferTotal,null,true),
@@ -5986,15 +5968,9 @@ async function exportMorningMinutesDocx(){
         :dxP(imgs[0],{align:'center',after:60});
     }
 
-    // (4) 救護車／他院轉入
+    // (4) 救護車（他院轉入 2026-12-07 主任說不用了，已拿掉）
     const ambV=F.amb(mk);
-    let s4=ambV!=null?`救護車來診 ${fmtN(ambV)} 人次（占 ${shr(ambV,cv)}）${cmp(F.amb)}。`:'';
-    if(D.TI[mk]){
-      const a=transferInSum([mk]);
-      s4+=`他院轉入 ${fmtN(a.total)} 人次（占 ${shr(a.total,cv)}）${cmp(F.ti)}；來源為診所 ${a.clinic}、醫院 ${a.hosp}`+(a.other?`、其他 ${a.other}`:'')+' 人次'
-        +(a.top.length?`，主要轉入院所：${a.top.slice(0,3).map(t=>`${t.name}（${t.count}）`).join('、')}`:'')+'。';
-    } else s4+='他院轉入報表本月尚未上傳。';
-    B+=para(`${num()}救護車及他院轉入：${s4}`);
+    if(ambV!=null) B+=para(`${num()}救護車：救護車來診 ${fmtN(ambV)} 人次（占 ${shr(ambV,cv)}）${cmp(F.amb)}。`);
 
     // (5) 三班就診人次
     const sh=SHIFT_ZONES.map(z=>({z,v:F.shift(z)(mk),ph:D.shift[mk]&&D.shift[mk][z]?D.shift[mk][z].perHour:null}));
@@ -6068,7 +6044,7 @@ async function exportMorningMinutesDocx(){
       G('來診概況'),
       ['來診人次',F.visits,{noShare:true}],
       ['日平均來診',k=>{ const v=F.visits(k); return v!=null?Math.round(v/dayN(k)*10)/10:null; },{noShare:true}],
-      ['救護車來診',F.amb],['他院轉入',F.ti],
+      ['救護車來診',F.amb],
       G('科別'), ...DEPT_BUCKETS.map(b=>[b,F.dept(b)]),
       G('檢傷分級'), ...[1,2,3,4,5].map(l=>[`檢傷${l}級`,F.tri(l)]),['　危急（1＋2級）',F.crit],
       G('班別'), ...SHIFT_ZONES.map(z=>[z,F.shift(z)]),
@@ -6095,7 +6071,7 @@ async function exportMorningMinutesDocx(){
     });
     B+=para(`${num()}本月業務統計總表：`,{keepNext:true});
     B+=dxTable([2600,1200,1150,1200,1350,1200,1506],tRows,{sz:10,borderColor:'C9D3E0',padV:30});
-    B+=note('※ 增減欄：前期 <100 人次者以人次差表示，其餘以百分比表示；他院轉入取自轉入報表，其餘取自各月綜合明細。');
+    B+=note('※ 增減欄：前期 <100 人次者以人次差表示，其餘以百分比表示；數字取自各月綜合明細。');
   } else B+=para('（本月尚無業務資料，請先上傳綜合明細）');
 
   // 2. 品質指標（只列有問題的）
@@ -6365,15 +6341,9 @@ async function exportCommitteeMinutesDocx(){
       ?dxTable([half,half],[{cells:imgs.map(im=>({c:dxP(im,{align:'center',after:0})}))}],{noBorder:true,padH:20,padV:0})
       :dxP(imgs[0],{align:'center',after:60});
   }
-  // 救護車／他院轉入
-  const ambV=C(F.amb), tiV=C(F.ti);
-  let s4=ambV!=null?`119救護車載入 ${fmtN(ambV)} 人次（占 ${shr(ambV,cv)}）${cmp(F.amb)}。`:'';
-  if(tiV!=null){
-    const a=transferInSum(curK);
-    s4+=`他院轉入 ${fmtN(tiV)} 人次（占 ${shr(tiV,cv)}）${cmp(F.ti)}；來源為診所 ${a.clinic}、醫院 ${a.hosp}`+(a.other?`、其他 ${a.other}`:'')+' 人次'
-      +(a.top.length?`，主要轉入院所：${a.top.slice(0,3).map(t=>`${t.name}（${t.count}）`).join('、')}`:'')+'。';
-  } else s4+='他院轉入報表本季尚未上傳齊全。';
-  B+=para(`${num()}救護車及他院轉入：${s4}`);
+  // 救護車（他院轉入 2026-12-07 主任說不用了，已拿掉）
+  const ambV=C(F.amb);
+  if(ambV!=null) B+=para(`${num()}救護車：119救護車載入 ${fmtN(ambV)} 人次（占 ${shr(ambV,cv)}）${cmp(F.amb)}。`);
   // 三班
   const sh=SHIFT_ZONES.map(z=>({z,v:C(F.shift(z))}));
   if(sh.every(x=>x.v!=null)){
@@ -6911,32 +6881,7 @@ function _exportPPTImpl(){
   metricSlide({num:'1.6',t:'兒外就醫人次',f:m=>m.dept&&m.dept['兒外'],sharePct:true});
   // 「其他科就醫人次」頁已移除（雜項科別，無管理著力點；仍計入總人次與科別圓餅）
   metricSlide({num:'1.7',t:'救護車載入人次',f:m=>m.ambulance,sharePct:true,note:'1-3月為院方統計值；4月起為明細「救護車」欄位估算（差異約±1%）'});
-  // 業務報告-2.1／2.2 他院轉入（資料源＝院方「X年轉入報表」，非急診明細）
-  (function(){
-    const TI=getMergedTransferIn();
-    const tiOf=mk=>{ const r=TI[mk]; return r?r.total:null; };
-    if(!qMonths.some(k=>tiOf(k)!=null) && !YRS3.some(y=>MONTHS12.some((_,i)=>tiOf(`${y}-${String(i+1).padStart(2,'0')}`)!=null))) return;
-    metricSlide({num:'2.1',t:'他院轉入人次',official:tiOf,sharePct:true});
-    // 業務報告-2.2：本季診所／醫院來源組成＋前十大來源院所
-    const a=transferInSum(qMonths);
-    if(!a.total) return;
-    const vis=qMonths.reduce((t,k)=>{const v=val(k,m=>m.totalVisits);return t+(v||0);},0);
-    const p=(n,d)=>d?(n/d*100).toFixed(1)+'%':'-';
-    const s2=contentSlide(`業務報告-2.2　他院轉入來源（診所／醫院）（${qLabel}）`);
-    s2.addText(`本季轉入 ${a.total} 人次${vis?`，占本季來診 ${p(a.total,vis)}`:''}　│　診所 ${a.clinic}（${p(a.clinic,a.total)}）　醫院 ${a.hosp}（${p(a.hosp,a.total)}）`,
-      {x:0.45,y:1.28,w:12.4,h:0.32,fontSize:12.5,color:MUT,fontFace:FF});
-    s2.addChart(pptx.ChartType.pie,[{name:'來源',labels:['診所','醫院','其他'],values:[a.clinic,a.hosp,a.other]}],
-      {x:0.4,y:1.72,w:5.6,h:4.6,showLegend:true,legendPos:'b',legendFontSize:11,showLabel:true,showPercent:true,showValue:true,
-       dataLabelColor:'FFFFFF',dataLabelFontSize:12,chartColors:['1A4A7A','F2A541','9E9E9E']});
-    const KIND={clinic:'診所',hosp:'醫院',other:'其他'};
-    const hf={fill:{color:BRAND},color:'FFFFFF',bold:true};
-    const tops=a.top.slice(0,12);
-    s2.addTable([[{text:'#',options:hf},{text:'來源院所',options:hf},{text:'類別',options:hf},{text:'人次',options:hf},{text:'占比',options:hf}],
-      ...tops.map((r,i)=>[String(i+1),{text:r.name,options:{align:'left'}},KIND[r.kind],
-        {text:String(r.count),options:{bold:true}},p(r.count,a.total)])],
-      {x:6.3,y:1.72,w:6.5,fontSize:10.5,border:{type:'solid',color:'D8E0EA'},fontFace:FF,color:'333333',
-       align:'center',valign:'middle',autoPage:false,colW:[0.45,3.05,0.8,0.9,1.3]});
-  })();
+  // 業務報告-2.1／2.2 他院轉入：2026-12-07 主任說不用了，已拿掉（後面編號維持 3.x 起，不重排）
   // 返診四張：24小時全部／24小時相關／72小時全部／72小時相關
   // 數字優先取儀表板填的院方統計表（相關＋非相關），沒填才退回種子官方值／管制圖
   const relGet=(kind)=>mk=>{
@@ -7594,52 +7539,7 @@ function _exportMorningMeetingPPTImpl(){
   // 救護車來診：格式同四科（近三年折線＋右上角占本月來診比率＋三格 KPI）
   deptTrendSlide(null,'救護車',null,k=>(merged[k]&&merged[k].ambulance!=null)?merged[k].ambulance:null);
 
-  // (0) 他院轉入：近三年逐月折線＋占本月來診比率＋三格 KPI，另一頁看診所／醫院來源
-  (function(){
-    const TI=getMergedTransferIn(), hasTI=k=>!!TI[k];
-    const yrs=[rocY-2,rocY-1,rocY];
-    const serOf=y=>rocYearMonthRange(y,1,y,12).map(k=>hasTI(k)?TI[k].total:null);
-    const series=yrs.map(serOf);
-    if(!series.some(a=>a.some(v=>v!=null))) return;
-    // ① 轉入人次趨勢
-    const drawn=yrs.filter((y,i)=>series[i].some(v=>v!=null));
-    const sI=contentSlide(`他院轉入人次（${drawn[0]}-${rocY}年）`);
-    const curV=series[2][rocM-1], curTot=merged[curKey]&&merged[curKey].totalVisits;
-    if(curV!=null&&curTot){
-      sI.addShape(pptx.ShapeType.roundRect,{x:10.85,y:0.55,w:2.0,h:0.64,fill:{color:'EDF3FA'},line:{color:'BFD2E8',width:1},rectRadius:0.08});
-      sI.addText(`占${rocM}月來診`,{x:10.85,y:0.58,w:2.0,h:0.22,fontSize:10,color:'555555',align:'center',fontFace:'Microsoft JhengHei'});
-      sI.addText(`${(curV/curTot*100).toFixed(1)}%`,{x:10.85,y:0.78,w:2.0,h:0.38,fontSize:19,bold:true,color:NAVY,align:'center',fontFace:'Microsoft JhengHei'});
-    }
-    const cb=yrs.map((y,i)=>({type:pptx.ChartType.line,data:[{name:`${y}年`,labels:monthLabels,values:series[i]}],
-        options:{chartColors:[YR3[i]],lineDataSymbol:'circle',lineSize:2}}))
-      .filter((c,i)=>series[i].some(v=>v!=null));
-    const lat=monthLabels.map((_,i)=>(i===rocM-1)?series[2][i]:null);
-    if(lat.some(v=>v!=null)) cb.push({type:pptx.ChartType.line,data:[{name:`最新月(${rocM}月)`,labels:monthLabels,values:lat}],options:{chartColors:[EMPH],lineSize:1,lineDataSymbol:'circle',lineDataSymbolSize:16}});
-    sI.addChart(cb,{x:0.7,y:1.45,w:11.9,h:4.0,showLegend:true,legendPos:'b'});
-    kpiTriple(sI,{label:'他院轉入',unit:'人次',
-      cur:series[2][rocM-1], prevY:series[1][rocM-1],
-      prevM:rocM>1?series[2][rocM-2]:series[1][11]});
-    // ② 來源分析（診所／醫院組成＋前十大來源）
-    const useKey=hasTI(curKey)?curKey:Object.keys(TI).filter(hasTI).sort().pop();
-    if(!useKey) return;
-    const uY=Number(useKey.split('-')[0]), uM=Number(useKey.split('-')[1]);
-    const a=transferInSum([useKey]);
-    const vis=merged[useKey]&&merged[useKey].totalVisits;
-    const p=(n,d)=>d?(n/d*100).toFixed(1)+'%':'-';
-    const sS=contentSlide(`${uY}年${uM}月 他院轉入來源分析`,
-      `轉入 ${a.total} 人次${vis?`，占當月來診 ${p(a.total,vis)}`:''}　│　診所 ${a.clinic}（${p(a.clinic,a.total)}）　醫院 ${a.hosp}（${p(a.hosp,a.total)}）`);
-    sS.addChart(pptx.ChartType.pie,[{name:'來源',labels:['診所','醫院','其他'],values:[a.clinic,a.hosp,a.other]}],
-      {x:0.4,y:1.85,w:5.6,h:4.5,showLegend:true,legendPos:'b',legendFontSize:11,showLabel:true,showPercent:true,showValue:true,
-       dataLabelColor:'FFFFFF',dataLabelFontSize:12,chartColors:['1A4A7A','F2A541','9E9E9E']});
-    const KIND={clinic:'診所',hosp:'醫院',other:'其他'};
-    const thf={fill:{color:NAVY},color:'FFFFFF',bold:true};
-    const tops=a.top.slice(0,10);
-    sS.addTable([[{text:'#',options:thf},{text:'來源院所',options:thf},{text:'類別',options:thf},{text:'人次',options:thf},{text:'占比',options:thf}],
-      ...tops.map((r,i)=>[String(i+1),{text:r.name,options:{align:'left'}},KIND[r.kind],
-        {text:String(r.count),options:{bold:true}},p(r.count,a.total)])],
-      {x:6.3,y:1.85,w:6.5,fontSize:10.5,border:{type:'solid',color:BORDER},fontFace:'Microsoft JhengHei',color:'333333',
-       align:'center',valign:'middle',autoPage:false,colW:[0.45,3.05,0.8,0.9,1.3]});
-  })();
+  // 他院轉入兩頁（轉入人次趨勢、轉入來源分析）2026-12-07 主任說不用了，已拿掉
 
   // ---- 三班就診人次組成：左＝當月、右＝近半年（圓餅，同時標人次與占比）----
   const shiftMerged=getMergedShiftMonthly();
