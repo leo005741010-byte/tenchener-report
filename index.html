@@ -492,11 +492,12 @@ if('serviceWorker' in navigator){
         #dkpi-drill .dr-los .tt{width:64px;text-align:right;flex-shrink:0;font-weight:700}
         #dkpi-drill .warn{color:#8a97a8;font-size:12px;margin:6px 0 0;line-height:1.5}
       </style>
-      <h2>🩺 醫師效能 Dashboard <span class="small" id="dkpi-period" style="margin-left:6px;font-weight:400"></span>
-        <button class="btn outline" style="float:right;font-size:12px;padding:5px 12px" onclick="exportDoctorKPIStandaloneHTML()">📄 匯出醫師效能單頁HTML</button></h2>
+      <h2 style="cursor:pointer" onclick="toggleFold('fold-dkpi')">🩺 醫師效能 Dashboard <span class="small" id="dkpi-period" style="margin-left:6px;font-weight:400"></span><span class="small" id="fold-dkpi-tg" style="margin-left:8px">▶ 展開</span>
+        <button class="btn outline" style="float:right;font-size:12px;padding:5px 12px" onclick="event.stopPropagation();exportDoctorKPIStandaloneHTML()">📄 匯出醫師效能單頁HTML</button></h2>
       <div id="dkpi-monthsel" style="margin-bottom:10px;display:flex;gap:6px;flex-wrap:wrap;align-items:center"></div>
       <div id="dkpi-hours-warn" class="hidden" style="margin-bottom:10px;padding:9px 12px;border-radius:8px;background:#fdf0ee;border-left:4px solid #c0392b;color:#7a1f16;font-size:13px"></div>
       <div class="stat-grid" id="dkpi-tiles"></div>
+      <div id="fold-dkpi" class="fold hidden">
       <h3>完整指標數據表</h3>
       <div style="overflow-x:auto">
         <table id="dkpi-table"><thead><tr>
@@ -517,6 +518,7 @@ if('serviceWorker' in navigator){
       <h3 style="margin-top:26px">🔍 單一醫師鑽取<span class="small" style="font-weight:400;color:#888;margin-left:8px">逐小時／逐檢傷級數／班末未結案；對照組＝同期其他全職醫師合併</span></h3>
       <div id="dkpi-drill-sel" style="margin-bottom:8px;display:flex;gap:6px;flex-wrap:wrap"></div>
       <div id="dkpi-drill"></div>
+      </div>
     </div>
 
     <div class="card" id="card-notes">
@@ -631,10 +633,12 @@ if('serviceWorker' in navigator){
       #cp-settings .row2{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
       @media(max-width:760px){.cp-bar .val{width:120px}.cp-bar .nm{width:64px}}
     </style>
-    <h2>🩹 自費敷料推廣（專科護理師）<span class="small" id="cp-period" style="margin-left:6px;font-weight:400"></span>
-      <button class="btn outline" style="float:right;font-size:12px;padding:5px 12px" id="cp-refresh-btn" onclick="copayRefresh()">🔄 從試算表更新</button></h2>
+    <h2 style="cursor:pointer" onclick="toggleFold('fold-copay')">🩹 自費敷料推廣（專科護理師）<span class="small" id="cp-period" style="margin-left:6px;font-weight:400"></span><span class="small" id="fold-copay-tg" style="margin-left:8px">▶ 展開</span>
+      <button class="btn outline" style="float:right;font-size:12px;padding:5px 12px" id="cp-refresh-btn" onclick="event.stopPropagation();copayRefresh()">🔄 從試算表更新</button></h2>
     <div id="cp-status"></div>
     <div id="cp-months"></div>
+    <div id="cp-tiles"></div>
+    <div id="fold-copay" class="fold hidden">
     <div id="cp-body"></div>
     <details id="cp-settings">
       <summary>⚙ 資料來源與單價設定</summary>
@@ -652,6 +656,7 @@ if('serviceWorker' in navigator){
       </div>
       <p class="small">本工具開著時<b>每分鐘自動讀一次試算表</b>、切回視窗時立刻補讀（每月一個分頁：1月～12月），只讀「日期／品項數量／專師／醫師」這幾欄，<b>病歷號與病人姓名不會被讀進來</b>；只存逐月彙總在這台電腦，不上雲端、網站版不顯示。金額＝件數 × 單價，單價改了會連同過去月份一起重算。</p>
     </details>
+    </div>
   </div>
 
   <div class="card" id="card-db-coverage">
@@ -2292,6 +2297,8 @@ function toggleFold(id){
   const p=document.getElementById(id); if(!p) return;
   const hidden=p.classList.toggle('hidden');
   const t=document.getElementById(id+'-tg'); if(t) t.textContent=hidden?'▶ 展開':'▼ 收合';
+  // 收合時畫的圖（如醫師鑽取的逐小時圖）寬高是 0，展開後要叫 Chart.js 重新量一次大小
+  if(!hidden && window.Chart) p.querySelectorAll('canvas').forEach(cv=>{ const ch=Chart.getChart(cv); if(ch) ch.resize(); });
 }
 function openFold(id){
   const p=document.getElementById(id);
@@ -8415,7 +8422,7 @@ function renderCopayCard(){
   renderCopayStatus();
   const body=document.getElementById('cp-body'), mEl=document.getElementById('cp-months'), per=document.getElementById('cp-period');
   const have=Object.keys(st.months).filter(k=>st.months[k].pts).sort();
-  if(!have.length){ body.innerHTML='<p class="small" style="color:#888">目前沒有使用紀錄。</p>'; mEl.innerHTML=''; per.textContent=''; return; }
+  if(!have.length){ body.innerHTML=''; const tE=document.getElementById('cp-tiles'); if(tE) tE.innerHTML='<p class="small" style="color:#888">目前沒有使用紀錄。</p>'; mEl.innerHTML=''; per.textContent=''; return; }
   let keys=(cpPick||[]).filter(k=>st.months[k]);
   // 點選的月份在重新讀取後不見了（試算表改日期/刪列）→ 回到跟隨檢視期間
   if(!keys.length){ cpPick=null; cpYtd=false; keys=copayAutoKeys(st); }
@@ -8442,11 +8449,12 @@ function renderCopayCard(){
     ?`<span class="mc" title="${surgPts} 位病人 ÷ 外科＋兒外 ${surgN} 人次">佔外科＋兒外來診 ${(surgPts/surgN*100).toFixed(1)}%${dk.length<keys.length?`（僅${dk.map(k=>Number(k.split('-')[1])+'月').join('、')}）`:''}</span>`
     :'<span class="mc" title="該月病人明細尚未上傳分析，沒有外科／兒外人次可比">佔外科＋兒外：明細未上傳</span>';
   const tile=(num,lbl,sub)=>`<div class="stat"><div class="num">${num}</div><div class="lbl">${lbl}</div>${sub?`<div class="mchip">${sub}</div>`:''}</div>`;
-  let h='<div class="stat-grid">'+
+  const tilesH='<div class="stat-grid">'+
     tile(`$${fmtNT(totAmt)}`,'自費敷料總金額',chg==null?'':`<span class="mc" style="color:${chg>=0?'#c0392b':'#2e7d32'}">較上月 ${chg>=0?'▲ +':'▼ '}${chg.toFixed(1)}%</span>`)+
     tile(totCnt,'總件數',`<span class="mc">${agg.pts} 位病人</span>${surgChip}`)+
     prods.map(p=>tile(agg.items[p.id]||0,`${escH(p.name)}（件）`,`<span class="mc">$${fmtNT((agg.items[p.id]||0)*copayPrice(p.id))}</span>`)).join('')+
     '</div>';
+  let h='';
   // 專師排名（依金額，品項分色）
   const rows=copayNpRows(agg,st.roster), maxAmt=Math.max(1,...rows.map(r=>r.amt));
   h+=`<h3>專科護理師推廣業績排名（依金額）</h3><div class="cp-legend">${prods.map(p=>`<span><i style="background:${p.color}"></i>${escH(p.name)} $${fmtNT(copayPrice(p.id))}</span>`).join('')}</div><div class="cp-bars">`+
@@ -8483,6 +8491,7 @@ function renderCopayCard(){
   const keyOf=d=>((d.querySelector('summary')||{}).textContent||'').split('（')[0];
   const opened={}; body.querySelectorAll('details').forEach(d=>opened[keyOf(d)]=d.open);
   body.innerHTML=h;
+  const tEl=document.getElementById('cp-tiles'); if(tEl) tEl.innerHTML=tilesH;
   body.querySelectorAll('details').forEach(d=>{ const k=keyOf(d); if(k in opened) d.open=opened[k]; });
 }
 window.copaySetPrice=function(pid,v){
@@ -8497,7 +8506,7 @@ window.copaySaveUrl=function(){
 };
 async function copayRefresh(silent){
   const cfg=loadCopayCfg(), se=document.getElementById('cp-status'), btn=document.getElementById('cp-refresh-btn');
-  if(!cfg.url){ if(!silent){ const d=document.getElementById('cp-settings'); if(d) d.open=true; renderCopayCard(); } return; }
+  if(!cfg.url){ if(!silent){ openFold('fold-copay'); const d=document.getElementById('cp-settings'); if(d) d.open=true; renderCopayCard(); } return; }
   if(_cpBusy) return; _cpBusy=true;
   if(btn) btn.disabled=true;
   const st0=loadCopay(), had=!!(st0.checked||st0.updated);
