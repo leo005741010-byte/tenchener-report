@@ -8097,7 +8097,9 @@ function copayClassify(label){
   return {kind:'maybe',pid:'x:'+s,label:s};   // 不認得的欄：確定是數字欄才當新品項
 }
 // 2026-11-20 起試算表的盤點／補貨也登記在各月分頁（「醫師」欄選「盤點」或「補貨」），這種列不是使用紀錄、不計
-const copayIsInv=r=>/^(盤點|補貨)$/.test(String((r&&r.doc)==null?'':r.doc).replace(/\s+/g,''));
+// 2026-12-10 起「專師」欄選「門診使用」＝門診的人來拿（只扣庫存），不是急診的業績、也不計
+const copayTxt=v=>String(v==null?'':v).replace(/\s+/g,'');
+const copayIsInv=r=>/^(盤點|補貨)$/.test(copayTxt(r&&r.doc))||/^門診/.test(copayTxt(r&&r.np));
 function copayNum(v){
   if(v==null||v==='') return 0;
   if(typeof v==='number') return isFinite(v)&&v>0?v:0;
@@ -8240,7 +8242,7 @@ async function fetchCopayFromSheet(url,forceLayout){
       return {date:j.map.date?copayParseDate(gvizCell(c[idx[j.map.date]])):null, cnt,
               np:gvizCell(c[idx[j.map.np]]), doc:j.map.doc?gvizCell(c[idx[j.map.doc]]):null,
               k:JSON.stringify(c.map(gvizCell))}; })   // k＝原始儲存格（含幾號），只用來比對回聲
-      .filter(r=>Object.keys(r.cnt).length&&!copayIsInv(r));   // 盤點／補貨列不是使用紀錄
+      .filter(r=>Object.keys(r.cnt).length&&!copayIsInv(r));   // 盤點／補貨、門診使用的列不算
     if(!rows.length) return;
     const ms={}; rows.forEach(r=>{ if(r.date&&r.date.m) ms[r.date.m]=(ms[r.date.m]||0)+1; });
     const domM=Number(Object.keys(ms).sort((a,b)=>ms[b]-ms[a])[0])||null;
